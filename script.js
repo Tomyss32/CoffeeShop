@@ -114,8 +114,6 @@ function odeslat() {
     })
   }
 
-  console.log("ODESÍLÁM:", data)
-
   fetch("https://crm.skch.cz/ajax0/procedure.php?cmd=saveDrinks", {
     method: "POST",
     headers: {
@@ -123,12 +121,48 @@ function odeslat() {
     },
     body: JSON.stringify(data)
   })
-  .then(res => res.text())
   .then(res => {
-    console.log("Odpověď:", res)
+    if (!res.ok) throw new Error("API error")
+    return res.text()
+  })
+  .then(res => {
     alert("Odesláno!")
   })
+  .catch(err => {
+    console.warn("Offline – ukládám do localStorage")
+
+    let queue = JSON.parse(localStorage.getItem("offlineData") || "[]")
+    queue.push(data)
+    localStorage.setItem("offlineData", JSON.stringify(queue))
+
+    alert("Uloženo offline, odešle se později")
+  })
+}
+
+function odesliOfflineData() {
+  let queue = JSON.parse(localStorage.getItem("offlineData") || "[]")
+
+  if (queue.length === 0) return
+
+  console.log("Odesílám offline data:", queue)
+
+  queue.forEach(data => {
+    fetch("https://crm.skch.cz/ajax0/procedure.php?cmd=saveDrinks", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(data)
+    })
+    .then(res => res.text())
+    .then(res => {
+      console.log("Odesláno:", res)
+    })
+  })
+
+  localStorage.removeItem("offlineData")
 }
 
 loadUsers()
 loadDrinks()
+odesliOfflineData()
